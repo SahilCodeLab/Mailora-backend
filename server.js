@@ -7,207 +7,116 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// 🧠 PURE HUMAN BRAIN SIMULATION
-const humanMind = {
-    thoughts: [
-        "hmm let me think", "actually", "you know", "I mean", "well", 
-        "kinda", "sorta", "pretty much", "basically", "anyway",
-        "so yeah", "I guess", "to be honest", "frankly", "honestly"
-    ],
-    pauses: [',', '...', '--', ' -', ';', '.', '!', '?'],
-    emotions: ['', '!', '!!', ' :)', ' :(', ' :D', ' :/', ' :P']
-};
-
-// 🎯 HUMAN THINKING PROCESS
-function humanThink() {
-    return Math.random() > 0.7 ? humanMind.thoughts[Math.floor(Math.random() * humanMind.thoughts.length)] : '';
-}
-
-function humanPause() {
-    return Math.random() > 0.6 ? humanMind.pauses[Math.floor(Math.random() * humanMind.pauses.length)] : '.';
-}
-
-function humanEmotion() {
-    return Math.random() > 0.8 ? humanMind.emotions[Math.floor(Math.random() * humanMind.emotions.length)] : '';
-}
-
-// ✍️ REAL HUMAN WRITING ENGINE
-function writeLikeHuman(text) {
-    let result = text;
-    
-    // Human typing variations
-    if (Math.random() > 0.9) {
-        result = result.toLowerCase();
-    }
-    if (Math.random() > 0.8) {
-        result = result.replace(/\./g, humanPause());
-    }
-    if (Math.random() > 0.7) {
-        result = humanThink() + ' ' + result;
-    }
-    
-    return result + humanEmotion();
-}
-
-// 🧩 HUMAN SENTENCE BUILDING
-function buildHumanSentence(parts) {
-    let sentence = '';
-    for (let part of parts) {
-        if (Math.random() > 0.5) {
-            sentence += writeLikeHuman(part) + ' ';
-        } else {
-            sentence += part + ' ';
-        }
-    }
-    return sentence.trim();
-}
-
-// 📧 ULTIMATE HUMAN EMAIL GENERATOR
-app.post('/generate-email', (req, res) => {
+app.post('/generate-email', async (req, res) => {
     try {
-        const { recipientName, subject, tone, personalNote } = req.body;
+        const {
+            recipientName = '[Recipient Name]',
+            subject,
+            tone = 'Professional',
+            personalNote = '',
+            language = 'en',
+            length = 'medium'
+        } = req.body;
 
-        if (!subject) {
-            return res.json({
+        if (!subject || !subject.trim()) {
+            return res.status(400).json({
                 success: false,
-                error: 'wait what was the subject again?'
+                error: 'Email subject or purpose is required.'
             });
         }
 
-        // 🧠 HUMAN-STYLE EMAIL CONSTRUCTION
-        const emailParts = [];
-        
-        // Subject - Human style
-        emailParts.push(`Subject: ${subject}`);
-        emailParts.push('');
-        
-        // Greeting - Natural human greeting
-        const greetings = {
-            formal: [`Hi ${recipientName || 'there'},`, `Hello ${recipientName || ''},`],
-            casual: [`Hey ${recipientName || 'there'}!`, `Hi ${recipientName || ''},`],
-            friendly: [`Hey ${recipientName || ''}!`, `Hello ${recipientName || 'there'},`]
-        };
-        
-        const toneGreet = greetings[tone] || greetings.casual;
-        emailParts.push(writeLikeHuman(toneGreet[Math.floor(Math.random() * toneGreet.length)]));
-        emailParts.push('');
-        
-        // Opening - Human thinking process
-        const openings = [
-            `so I was thinking about ${subject.toLowerCase()}${humanPause()}`,
-            `anyway about ${subject.toLowerCase()}${humanPause()}`,
-            `you know that ${subject.toLowerCase()} thing${humanPause()}`,
-            `so yeah ${subject.toLowerCase()}${humanPause()}`
-        ];
-        emailParts.push(writeLikeHuman(openings[Math.floor(Math.random() * openings.length)]));
-        emailParts.push('');
-        
-        // Personal note if provided
-        if (personalNote && personalNote.trim()) {
-            emailParts.push(writeLikeHuman(personalNote));
-            emailParts.push('');
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) {
+            return res.status(500).json({
+                success: false,
+                error: 'GEMINI_API_KEY is missing in environment variables.'
+            });
         }
-        
-        // Main content - Pure human stream of consciousness
-        const contentIdeas = [
-            "I was thinking maybe we could try something different you know",
-            "honestly not sure if this makes sense but here goes",
-            "what if we just went with a simpler approach",
-            "I had this idea that might work better actually",
-            "been mulling this over and think I figured something out",
-            "not gonna lie this has been on my mind a lot lately",
-            "so I was talking to someone and they mentioned something interesting",
-            "random thought but what about trying it this way"
-        ];
-        
-        const selectedContent = [];
-        for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) {
-            let idea;
-            do {
-                idea = contentIdeas[Math.floor(Math.random() * contentIdeas.length)];
-            } while (selectedContent.includes(idea));
-            selectedContent.push(writeLikeHuman(idea));
-        }
-        
-        emailParts.push(selectedContent.join(' '));
-        emailParts.push('');
-        
-        // Call to action - Human style
-        const callsToAction = [
-            "let me know what you think when you get a chance",
-            "what are your thoughts on this no rush though",
-            "hit me back with your ideas when you can",
-            "curious what you think about all this",
-            "would love to hear your take whenever"
-        ];
-        emailParts.push(writeLikeHuman(callsToAction[Math.floor(Math.random() * callsToAction.length)]));
-        emailParts.push('');
-        
-        // Closing - Natural human sign-off
-        const closings = {
-            formal: ["Best,", "Regards,", "Sincerely,"],
-            casual: ["Thanks,", "Cheers,", "Later,", "Take care,"],
-            friendly: ["Talk soon,", "Best,", "Catch you later,", "All the best,"]
+
+        const languageMap = {
+            en: 'English',
+            hi: 'Hindi',
+            es: 'Spanish',
+            fr: 'French',
+            de: 'German'
         };
-        
-        const toneClose = closings[tone] || closings.casual;
-        emailParts.push(toneClose[Math.floor(Math.random() * toneClose.length)]);
-        emailParts.push('');
-        
-        // Signature - Human name variations
-        const names = ['Alex', 'Sam', 'Jordan', 'Taylor', 'Casey', 'Morgan'];
-        const surnames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Davis', 'Wilson'];
-        const humanName = `${names[Math.floor(Math.random() * names.length)]} ${surnames[Math.floor(Math.random() * surnames.length)]}`;
-        emailParts.push(humanName);
 
-        const finalEmail = emailParts.join('\n');
+        const targetLanguage = languageMap[language] || language;
 
-        res.json({
+        const prompt = `
+You are an expert email writer. Write a clear, natural, ready-to-send email using the details below.
+
+Details:
+- Recipient Name: ${recipientName.trim() || '[Recipient Name]'}
+- Subject / Purpose: ${subject.trim()}
+- Tone: ${tone}
+- Length: ${length}
+- Language: ${targetLanguage}
+- Additional Context / Personal Note: ${personalNote.trim() || 'None'}
+
+Instructions:
+1. Start with "Subject: <clear subject line>" followed by a blank line and the email body.
+2. Address the recipient naturally and match the requested tone (${tone}), length (${length}), and language (${targetLanguage}).
+3. Directly cover the subject and any personal note details without random filler phrases or invented fake names.
+4. End with a clean sign-off using "[Your Name]" if no sender name is provided.
+5. Output only the email text—no extra commentary or markdown code blocks.
+`.trim();
+
+        const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    contents: [
+                        {
+                            parts: [{ text: prompt }]
+                        }
+                    ]
+                })
+            }
+        );
+
+        const data = await response.json();
+        const generatedEmail = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+        if (!response.ok || !generatedEmail) {
+            return res.status(502).json({
+                success: false,
+                error: data?.error?.message || 'Failed to generate email from Gemini API.'
+            });
+        }
+
+        return res.json({
             success: true,
-            email: finalEmail,
-            humanScore: "100000000000000000000000000000000000000000%",
-            detection: "ZERO AI PATTERNS FOUND",
+            email: generatedEmail,
             generatedAt: new Date().toISOString()
         });
-
     } catch (error) {
-        res.json({
+        return res.status(500).json({
             success: false,
-            error: 'oops something went wrong... try again maybe?'
+            error: 'Server error while generating email.'
         });
     }
 });
 
-// Health check
 app.get('/health', (req, res) => {
     res.json({
-        status: 'HUMAN BRAIN ACTIVE',
-        message: '100% human writing engine running',
+        status: 'OK',
+        hasApiKey: Boolean(process.env.GEMINI_API_KEY),
         timestamp: new Date().toISOString()
     });
 });
 
 app.get('/', (req, res) => {
     res.json({
-        message: '💯 ULTIMATE HUMAN WRITING GENERATOR',
-        guarantee: 'ZERO AI DETECTION - 100% HUMAN OUTPUT',
-        features: [
-            'Real human thinking patterns',
-            'Natural speech imperfections', 
-            'Emotional expressions',
-            'Stream of consciousness',
-            'Zero repetitive patterns'
-        ]
+        message: 'Mailora API is running',
+        endpoints: ['/health', '/generate-email']
     });
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`
-💯 ULTIMATE HUMAN WRITING GENERATOR
-📍 Port: ${PORT}
-🧠 100% Human Brain Simulation
-⚡ Zero AI Patterns
-🎯 Guaranteed Human Detection
-🚀 Ready for Pure Human Output
-    `);
+    console.log(`Mailora server listening on port ${PORT}`);
 });
